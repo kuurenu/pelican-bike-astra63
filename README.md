@@ -1,38 +1,59 @@
-# Pelican Post — Coral Key
+# Pelican Post | 新宿スカイ便
 
-郵便配達のペリカンになって、灯台と港を結ぶ502 mの海岸コースを自転車で1周します。道路に浮かぶ12通の手紙を集め、コーンと縁石を避けてスタートラインに戻ると、タイムと回収数が表示されます。
+**[新宿駅南口から出発する](https://kuurenu.github.io/pelican-bike-astra63/)**
 
-[ブラウザで遊ぶ](https://kuurenu.github.io/pelican-bike-astra63/)
+![新宿駅の南口で自転車に乗るペリカン](south.jpg)
 
-| 操作 | キー |
+ペリカンの郵便屋さんと一緒に、新宿駅を中心とした東西約2.1 km、南北約1.8 kmの街を探検できます。自転車で甲州街道を走ったり、歩いて歌舞伎町の門をくぐったり、空からビルの屋上へ降りたり。街に10通、空に2通の手紙が浮かんでいます。回収は自由で、制限時間はありません。
+
+## 遊び方
+
+| 操作 | キーボード・マウス |
 | --- | --- |
-| ペダルをこぐ・加速 | W または ↑ を長押し |
-| 左右にハンドルを切る | A・D または ←・→ |
-| ブレーキ | S または ↓ |
-| ベルを鳴らす | Space |
-| 近い追従カメラと広角の追従カメラを切り替える | C |
-| スタート位置に戻る | R |
+| 前進・左旋回・右旋回 | W・A・D、または ↑・←・→ |
+| ブレーキ、徒歩では後退 | S または ↓ |
+| 歩く・自転車に乗る | Z・X |
+| 離陸・着地 | F |
+| 飛行中に上昇・下降 | E または Space・Q または Shift |
+| ベル | 地上で Space |
+| 一人称・三人称・追尾・自由カメラ | 1・2・3・4、または C で順番に切り替え |
+| 見回す・ズーム | ドラッグ・ホイール。一人称でドラッグすると進行方向も変わります |
+| 地図・目的地の選択 | M またはミニマップ |
+| 手紙をリセットして南口へ戻る | R |
+| 遊び方 | H または「？」 |
 
-画面下のボタンはタッチ操作にも対応します。Pedalを押し続けると加速します。
+飛行中に Z か X を押すと、着地後の移動方法を選べます。キーを離すと高度を保ちます。高さの上限は320 mです。ビルの壁や屋上の端で動けなくなったら、方向を変えるか再び離陸してください。
+
+地図から新宿駅南口・東口・西口、歌舞伎町、東京都庁、新宿御苑、代々木の7地点へ移動できます。地図で移動しても集めた手紙は残ります。青い輪で囲んだ封筒は空にあります。ひとつは駅の上空45 m、もうひとつは都庁のツインタワーの間の180 mです。
+
+タッチ画面では左右の操作ボタンを長押しします。画面下で移動方法、カメラボタンで視点を選択できます。スワイプで見回し、2本指でズームできます。
+
+![西新宿に向かって羽ばたくペリカン](air.jpg)
 
 ## ローカルで遊ぶ
 
-Python 3 のあるPCで、このリポジトリのフォルダーから次のコマンドを実行します。
+Python 3 がある環境で、このリポジトリのルートから次のコマンドを実行します。
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-WebGL 2 が使えるブラウザで [ローカル版を開く](http://127.0.0.1:8000/)。遊ぶためのAPIキーは不要です。
+WebGL 2 対応のブラウザで [ローカル版を開く](http://127.0.0.1:8000/)。Three.js と地図データは同梱しています。プレイにアカウントや API キーは必要ありません。
 
-## 制作
+## 地図の出典と加工
 
-ゲーム本体の `index.html` は、OpenAIのResponses APIで `gpt-6.3-astra` が新規生成したHTMLです。API応答で確認した推論設定は `max`、推論トークン数は45,251でした。生成に使用した英文は次のとおりです。
+- 建物は国土交通省都市局の [3D都市モデル（Project PLATEAU）新宿区（2023年度）](https://www.geospatial.jp/ckan/dataset/plateau-13104-shinjuku-ku-2023) の CityGML（v4）を加工して作成しました。[PLATEAU サイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)
+- 道路・鉄道は [国土地理院最適化ベクトルタイル](https://github.com/gsi-cyberjapan/optimal_bvmap) の道路中心線・鉄道中心線を加工して作成しました。[地理院タイル一覧](https://maps.gsi.go.jp/development/ichiran.html)
+- 新宿駅付近を原点とするメートル座標に変換し、建物の輪郭と高さ、道路の幅、線路を簡略化して `shinjuku.json` に収録しました。地形を平らにし、橋や立体交差を単純化しています。建物の内側や地下街は対象外です。
+- 駅舎、都庁、コクーンタワー、代々木の時計塔などは形状を調整しています。看板・店名、街路樹、公園の景観、列車の運行、移動範囲外の遠景にはゲーム用の創作が含まれます。現地の経路案内には使用できません。
 
-> Create a small Three.js cycling scene starring a pelican. Give the player clear keyboard controls, a follow camera and a reset action. Build one complete rideable route before adding decoration. Open it in a browser and check movement, collisions and console errors. Report how to run it locally.
+## 構成とテスト
 
-この英文に加え、実装上の指示でペリカンのペダリング、走行・追従カメラ・衝突の作り込みと、同梱のThree.jsを読み込む単一HTMLでの納品を指定しました。[プロンプトの出典](https://aiidelist.com/blog/opus-5-5-pelican-bike#article-content)
+元の島のコース「Coral Key」のペリカン、自転車、手紙を引き継ぎ、新宿での自由移動に合わせて街と遊び方を作り直しました。以前の版は [Git の履歴](https://github.com/kuurenu/pelican-bike-astra63/tree/543244f86faff1ca7ab146547a2099e1a347294b) に残っています。
 
-モデルが同梱したブラウザ診断では、コースの継ぎ目、コーンとの衝突、手紙の二重回収、WebGLでの描画など15項目を確認できます。[診断を実行](https://kuurenu.github.io/pelican-bike-astra63/?check=1)
+- `index.html`・`game.css`・`game.mjs` が画面、入力、地図、手紙を担当します。
+- `actor.mjs` で自転車、足の動き、翼、スカーフを描画します。
+- `district.mjs`・`city.mjs` で都市を組み立て、`travel.mjs` で移動、衝突判定、視点を計算します。
+- Node.js で `node --test` を実行すると、データ、移動、着地、衝突、カメラのテストが走ります。
 
-Three.js r180を同梱しています。[Three.jsのライセンス](vendor/LICENSE)
+[Three.js r180 のライセンス](vendor/LICENSE)
