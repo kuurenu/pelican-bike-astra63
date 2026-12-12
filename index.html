@@ -15,7 +15,7 @@
 <meta name="description" content="ペリカンの郵便屋さんと、空から地上から新宿を探検。新宿駅・都庁・歌舞伎町をめぐる小さな3Dの街。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23123650'/%3E%3Ccircle cx='31' cy='31' r='25' fill='%23ffcb47'/%3E%3Cpath d='M10 51Q26 42 19 27Q17 12 34 13Q45 14 42 30L34 45L43 54H17Z' fill='white' stroke='%23123650' stroke-width='2.5'/%3E%3Cpath d='M34 27L59 33Q52 46 37 39Z' fill='%23ff8a34' stroke='%23123650' stroke-width='2.5'/%3E%3Cpath d='M33 27L59 32L35 32Z' fill='%23ffe078'/%3E%3Ccircle cx='33' cy='23' r='3.1' fill='%23123650'/%3E%3Cpath d='M16 43L37 47' stroke='%23ef5042' stroke-width='6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="game.css?v=2">
-<link rel="preload" href="shinjuku.json?v=2" as="fetch" crossorigin>
+<link rel="preload" href="shinjuku.json?v=3" as="fetch" crossorigin>
 </head>
 <body data-view="third">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -111,9 +111,12 @@
   </section>
   <button id="restart" class="pill">南口からやり直す</button>
   <footer>地図・建物はゲーム用に簡略化しています。出典　<a href="https://www.geospatial.jp/ckan/dataset/plateau-13104-shinjuku-ku-2023" target="_blank" rel="noopener">国土交通省 PLATEAU 新宿区 2023</a>・<a href="https://www.geospatial.jp/ckan/dataset/plateau-13114-nakano-ku-2023" target="_blank" rel="noopener">中野区 2023</a>、
-  <a href="https://github.com/gsi-cyberjapan/optimal_bvmap" target="_blank" rel="noopener">国土地理院 最適化ベクトルタイル</a>を加工して作成。</footer>
+  <a href="https://github.com/gsi-cyberjapan/optimal_bvmap" target="_blank" rel="noopener">国土地理院 最適化ベクトルタイル</a>を加工して作成。施設名の一部は
+  <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps Foundation</a> の Places（Meta・Microsoft・Uberall、
+  <a href="./vendor/CDLA-Permissive-2.0.txt" target="_blank" rel="noopener">CDLA Permissive 2.0</a>、AllThePlaces・CC0）を使用。
+  <a href="https://github.com/kuurenu/pelican-bike-astra63#地図の出典と加工" target="_blank" rel="noopener">地区別の参考資料</a></footer>
 </dialog>
 <div id="loading"><strong>Pelican <em>Post</em></strong><span>新宿の街を準備中…</span></div>
-<script type="module" src="game.mjs?v=2"></script>
+<script type="module" src="game.mjs?v=3"></script>
 </body>
 </html>

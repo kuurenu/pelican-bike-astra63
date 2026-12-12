@@ -1,9 +1,9 @@
 import {readConfig,actionFor,assign,label,look,actions} from './controls.mjs';
 import * as T from './vendor/three.module.js';
 import {createWorld,createTraveller,move,selectMode,viewPose,ceiling} from './travel.mjs?v=2';
-import {prepare,stops,letters,parks,pinFor,locationAt} from './district.mjs?v=2';
+import {prepare,stops,letters,parks,pinFor,locationAt,linkedStop} from './district.mjs?v=3';
 import {createActor} from './actor.mjs?v=2';
-import {makeCity} from './city.mjs?v=2';
+import {makeCity} from './city.mjs?v=3';
 
 const $=s=>document.querySelector(s);
 const all=s=>[...document.querySelectorAll(s)];
@@ -28,6 +28,15 @@ function drawMap(map) {
     for(let i=2;i<ring.length;i+=2) pen.lineTo(ring[i],ring[i+1]);
   }
   for(const ring of parks) {path(ring);pen.fillStyle='#79bd79';pen.fill();}
+  for(const lake of map.ponds) {
+    pen.beginPath();
+    for(const ring of lake) {
+      pen.moveTo(ring[0],ring[1]);
+      for(let j=2;j<ring.length;j+=2)pen.lineTo(ring[j],ring[j+1]);
+      pen.closePath();
+    }
+    pen.fillStyle='#4aafc0';pen.fill('evenodd');
+  }
   for(const ring of map.rails) {path(ring);pen.lineWidth=3;pen.strokeStyle='#917871';pen.stroke();}
   for(const [w,ring] of map.roads) {
     path(ring);pen.lineWidth=Math.max(w*.85,2);pen.strokeStyle=w>18?'#ffedab':'#fffdf0';pen.stroke();
@@ -81,7 +90,7 @@ function drawMap(map) {
 }
 
 async function start() {
-  const data=await fetch('./shinjuku.json?v=2');
+  const data=await fetch('./shinjuku.json?v=3');
   if(!data.ok) throw Error('地図を読み込めませんでした');
   const map=prepare(await data.json());
   const renderer=new T.WebGLRenderer({canvas:ride,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -98,7 +107,7 @@ async function start() {
   });
 
   let driving=false;
-  let p, view='third',orbit,hero=1,count=0,elapsed=0,buffer=0,noticeEnd=0,prevMode;
+  let arrival, p, view='third',orbit,hero=1,count=0,elapsed=0,buffer=0,noticeEnd=0,prevMode;
   const keys=new Set(),touches=new Map();
   const flyText=$('[data-mode="fly"] span');
   const settingsKey='pelican-post.shinjuku.keys.v1';
@@ -246,7 +255,8 @@ async function start() {
     p=createTraveller(stop.x,stop.z,stop.yaw);driving=false;
     p.y=stop.y??world.ground(stop.x,stop.z,1.08);
     orbit={};buffer=0;
-    changeView('third');hero=i===0&&!locked()?1:0;
+    changeView('third');orbit.pitch=stop.pitch;arrival=stop.shot;
+    hero=(i===0||arrival)&&!locked()?1:0;
     modeDisplay();
     if(reset){
       count=0;$('#count').textContent=count;
@@ -265,7 +275,11 @@ async function start() {
     if(panel===mapPanel) layer(true);
     panel.showModal();
   }
-  jump(0,true);
+  jump(linkedStop(location.hash),true);
+  window.addEventListener('hashchange',()=>{
+    if(info.open)info.close();
+    jump(linkedStop(location.hash));
+  });
 
   for(const b of modes) b.onclick=()=>choose(b.dataset.mode);
   for(const b of cameras) b.onclick=()=>changeView(b.dataset.view);
@@ -403,14 +417,20 @@ async function start() {
       if(elapsed>noticeEnd && $('#notice').textContent) notify('');
       orbit.followYaw+=Math.atan2(Math.sin(p.yaw-orbit.followYaw),Math.cos(p.yaw-orbit.followYaw))*(1-Math.exp(-4.5*dt));
       const pose=viewPose(world,p,view,orbit);
-      // At the south exit, frame the station and a three-quarter view of
-      // the rider. Ease into the riding camera as soon as the player moves.
+      // Ease from the arrival view into the regular riding camera on input.
       if(hero>0&&!locked()) {
         const amount=hero*hero*(3-2*hero);
         const portrait=camera.aspect<.84;
-        const eye=viewPose(world,p,'free',{yaw:p.yaw+1.04,pitch:.129,distance:portrait?8.65:7.1});
+        const [yaw,pitch,distance,right,up]=arrival??[p.yaw+1.04,.129,7.1,0,0];
+        const eye=viewPose(world,p,'free',{yaw,pitch,distance:portrait?distance*1.22:distance});
         for(const k of ['x','y','z','tx','ty','tz']) pose[k]+=(eye[k]-pose[k])*amount;
-        pose.tx-=amount*(portrait?.67:1.8);pose.ty+=amount*(portrait?.065:.47);
+        if(arrival){
+          const shift=amount*right*(portrait?1.93:1);
+          pose.tx+=Math.cos(yaw)*shift;pose.tz+=Math.sin(yaw)*shift;
+          pose.ty+=amount*up;
+        }else{
+          pose.tx-=amount*(portrait?.67:1.8);pose.ty+=amount*(portrait?.065:.47);
+        }
       }
       camera.position.set(pose.x,pose.y,pose.z);
       camera.lookAt(pose.tx,pose.ty,pose.tz);

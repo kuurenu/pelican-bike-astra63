@@ -1,11 +1,17 @@
 import * as T from './vendor/three.module.js';
+import {drawDori} from './shinjuku-dori.mjs';
+import {drawYoyogi} from './yoyogi.mjs';
+import {drawGarden,inGarden} from './garden.mjs';
+import {drawEast} from './east-station.mjs';
+import {drawWest} from './west.mjs';
+import * as northSide from './north.mjs';
 import {drawOuter} from './outer.mjs';
 import {drawGuard} from './oguard.mjs';
 import {makeLand,drawCrossing} from './crossing-art.mjs';
 import {terrainAt,toLocal} from './crossing.mjs';
 import {drawSouth} from './south-art.mjs';
-import {streetDetail} from './street-detail.mjs';
-import {parks,entrances,gatePose,taxis} from './district.mjs?v=2';
+import {streetDetail} from './street-detail.mjs?v=3';
+import {parks,entrances,gatePose,taxis} from './district.mjs?v=3';
 
 const pi=Math.PI;
 const vec=(...p)=>new T.Vector3(...p);
@@ -41,9 +47,19 @@ function ground(scene,map) {
   for(const park of parks) {
     path(g,park);g.fillStyle='#8dcd72';g.fill();
   }
-  for(const [x,z,a,b] of [[617,582,136,43],[779,530,89,39],[-1019,-22,39,20]]) {
+  for(const [x,z,a,b] of [[-1019,-22,39,20]]) {
     g.beginPath();g.ellipse(x,z,a,b,-.4,0,pi*2);
     g.strokeStyle='#ffeca6';g.lineWidth=6; g.stroke();g.fillStyle='#43cacc';g.fill();
+  }
+  for(const lake of map.ponds) {
+    g.beginPath();
+    for(const ring of lake) {
+      g.moveTo(ring[0],ring[1]);
+      for(let j=2;j<ring.length;j+=2)g.lineTo(ring[j],ring[j+1]);
+      g.closePath();
+    }
+    g.strokeStyle='#e2d196';g.lineWidth=3.4;g.stroke();
+    g.fillStyle='#43babe';g.fill('evenodd');
   }
   function stroke(line,width,c) {
     path(g,line); g.lineWidth=width;g.strokeStyle=c;g.stroke();
@@ -116,24 +132,22 @@ function ground(scene,map) {
   makeLand(scene,map,mat,size);
 }
 
-// Seven strips of eight storeys each. UVs repeat horizontally, leaving
-// multiple storefronts, a glass curtain wall and stucco in one draw call.
+// The facade atlas repeats only architecture. Names are drawn once on
+// the street-facing side of a mapped commercial building in street-detail.
 const styles=[
- ['#fff2d0','#4998ab','#ed5744','喫茶 つばさ'],
- ['#efd9c1','#51869e','#107d87','青空書店'],
- ['#fff7e0','#68adbb','#ff993a','新宿ベーカリー'],
- ['#f59978','#346d86','#244f73','ホテル 青葉'],
- ['#a6dbda','#348499','#ef6059','はなや'],
- ['#9fc5d1','#317198','#005a71','TOKYO'],
- ['#315879','#388caa','#17606d','SOUTH']
+ ['#eee4d5','#487a90'], ['#c7b7a9','#506976'], ['#eee8d3','#486477'],
+ ['#ab6952','#384e5e'], ['#d3d2c6','#568593'], ['#9cb4bf','#356383'],
+ ['#315879','#388caa'], ['#d8d7d3','#637982'], ['#b38e7c','#494e5d'],
+ ['#9fa3a5','#43505b'], ['#eed7ae','#446874'], ['#d4dbdb','#416573'],
+ ['#e9e7da','#496478'], ['#989298','#3b647e'], ['#876957','#293f51']
 ];
 const strips=styles.length+1, floor=64;
 function facades() {
   const c=canvas(384,strips*floor*8);
-  styles.forEach(([wall,glass,sign,name],index)=>{
+  styles.forEach(([wall,glass],index)=>{
     c.save();
     c.translate(0,(strips-index-1)*floor*8);
-    const office=index>4;
+    const office=[5,6,11,13].includes(index),home=[1,3,7,8,12].includes(index);
     const rect=(clr,x,y,w,h)=>{c.fillStyle=clr;c.fillRect(x,y,w,h);};
     rect(wall,0,0,384,512);
     for(let i=0;i<(office?8:7);i++) {
@@ -163,24 +177,37 @@ function facades() {
           path(c,[x+w*.57,Y,x+w*.81,Y,x+w*.35,Y+h,x+w*.11,Y+h]);c.fillStyle='#ffffff42';c.fill();
         }
       }
-      if(index===1||index===3) {
+      if(home && index!==12) {
         rect('#385773',0,y+46,384,3);
         for(let j=0;j<384;j+=13) rect('#42576d',j,y+48,2,13);
         rect('#ffefcb',0,y+59,384,5);
       }
     }
     if(!office) {
-      rect('#22495b',0,444,384,68);
-      for(let j=0;j<9;j++) {
-        rect(j%3?'#429aaa':'#216078',j*43+2,458,37,48);
-        rect('#b7efdf',j*43+2,477,37,4);
-        rect('#f9d484',j*43+4,487,15,15);
-        rect('#fe7651',j*43+22,490,10,12);
+      rect(wall,0,448,384,64);
+      if(home) {
+        for(const x of [12,75,228,294]){
+          rect('#55616b',x,463,54,32);
+          rect(glass,x+2,465,50,28);
+          rect('#c1c3be',x+26,465,2,29);
+        }
+        rect('#473e36',138,458,59,54);rect(glass,144,462,44,24);
+        rect('#c4ab8b',143,490,6,14);
+        rect('#877566',127,455,78,5);rect('#514b43',0,506,384,6);
+      } else {
+        rect('#273645',0,450,384,62);
+        for(let j=0;j<9;j++) {
+          const x=j*43;
+          rect(j%3?glass:'#273949',x+2,458,39,49);
+          rect('#bdd8dc',x+2,459,39,3);
+          if(index===9||index===2)for(let k=0;k<6;k++)rect('#6d757d',x+3,468+k*6,37,2);
+          else {
+            rect('#334353',x+2,476,39,2);
+            rect('#c9ae86',x+4,490,16,14);rect('#6f584f',x+22,493,12,11);
+          }
+        }
+        rect(wall,0,448,384,5);rect('#293743',0,453,384,3);
       }
-      rect(sign,0,432,384,28);
-      c.fillStyle='#fffbed'; c.font='bold 23px sans-serif';c.textAlign='center';
-      c.fillText(name,108,454);c.fillText('★  POST  ★',292,454);
-      for(let j=0;j<24;j++) rect(j%2?sign:'#fff1c8',j*16,460,16,6);
     }
     c.restore();
   });
@@ -199,15 +226,17 @@ function skyline(scene,map,detail) {
   const white=color(0xffffff);
   const roofInset=.01;
   const outskirts=backdrop(scene,new T.MeshLambertMaterial({color:0xb4c9b4}));
-  for(const [h,r,name] of [...map.buildings,...outskirts]) {
-    if(name==='cocoon'||name==='fixture'||name==='south'||name==='outer') continue;
+  for(const [h,r,name,usage,levels] of [...map.buildings,...outskirts]) {
+    if(name==='cocoon'||name==='fixture'||name==='south'||name==='outer'||name==='east'||name==='westCustom'||name==='yoyogiCustom') continue;
     const key=Math.floor(r[0]/260)*64+Math.floor(r[1]/260);
     if(!chunks.has(key)) chunks.set(key,{points:[],uv:[],rgb:[],idx:[]});
     const {points,uv,rgb,idx}=chunks.get(key);
-    const style=(r[0]===36.7&&r[1]===25.8)?5:name?.startsWith('都庁')||name?.includes('東京都庁')?5:
-      name==='時計台'?1:h>48?pick([5,6,5,6,4]):h<7?1:pick([0,0,1,2,3,4,5]);
+    const style=name?.startsWith('都庁')||name?.includes('東京都庁')?5:name==='時計台'?1:
+      usage===411?pick([1,7,8,12,12]):usage===412?pick([1,3,7,8]):
+      usage===401||h>50?pick([5,6,11,13,0,9]):usage===403?pick([2,3,7,8,14]):
+      usage===431||usage===461?pick([9,11,12]):pick([0,2,4,5,6,9,10,11,13,14]);
     const bottom=Math.min(0,...Array.from({length:r.length/2},(_,j)=>terrainAt(r[j*2],r[j*2+1])));
-    const floors=Math.max(1,Math.round((h-bottom)/3.84));
+    const floors=levels>0 && h/levels>=2.05 && h/levels<=6.5?levels:Math.max(1,Math.round((h-bottom)/3.84));
     const roof=color(pick([0xf0e3c7,0xbdcacc,0x87b5b9,0xb7b8ae,0xc8c7bc]));
     let north=Infinity,south=-Infinity;
     for(let i=1;i<r.length;i+=2){north=Math.min(north,r[i]);south=Math.max(south,r[i]);}
@@ -227,7 +256,7 @@ function skyline(scene,map,detail) {
       shape.push(new T.Vector2(x,z));
       if(len>longest){longest=len;edge=[(X+x)/2,(Z+z)/2,Math.atan2(z-Z,X-x)];}
       for(let j=0;j<floors;) {
-        const first=j===0?0:style>=5?1:2, n=Math.min(floors-j,8-first);
+        const first=j===0?0:1, n=Math.min(floors-j,8-first);
         const a=(style+(first+.02)/8)/strips,b=(style+(first+n-.02)/8)/strips;
         const start=points.length/3;
         const y=bottom+(h-bottom)*j/floors,Y=bottom+(h-bottom)*(j+n)/floors;
@@ -243,7 +272,8 @@ function skyline(scene,map,detail) {
       vertex(p.x,h,p.y,p.x/20,(strips-roofInset-across*(1-2*roofInset))/strips,roof);
     }
     for(const [a,b,c] of T.ShapeUtils.triangulateShape(shape,[])) idx.push(base+a,base+c,base+b);
-    if(h>9 && longest>10) detail(cx,cz,h,edge,longest,name);
+    // The LED corner has its own slim roof cap.
+    if(h>9 && longest>10 && !(r[0]===27.7&&r[1]===-268.8)) detail(cx,cz,h,edge,longest,name);
   }
   const meshes=[];
   for(const {points,uv,rgb,idx} of chunks.values()) {
@@ -276,10 +306,11 @@ function scenery(scene,world) {
   const block=(...p)=>instance(box,...p);
   const puff=(...p)=>instance(leaf,...p);
   function label(x,y,z,w,h,a,title,bg,ink='#fffdeb',type='normal') {
-    const key=[title,bg,type,ink].join();
+    const key=[title,bg,type,ink,h>w].join();
     if(!sheets.has(key)) {
       const tall=h>w;
-      const g=canvas(tall?128:1024,tall?512:Math.round(1024*h/w));
+      const wide=type==='station'?1024:Math.min(1024,Math.max(384,Math.ceil(w*68)));
+      const g=canvas(tall?128:wide,tall?512:Math.round(wide*h/w));
       const W=g.canvas.width,H=g.canvas.height;
       g.fillStyle=bg;g.fillRect(0,0,W,H);
       g.textAlign='center';g.textBaseline='middle';g.fillStyle=ink;
@@ -297,10 +328,10 @@ function scenery(scene,world) {
         text(title==='南口'?'South Exit':'East Exit',896,H*.64,H*.15,182);
       } else if(type==='arch') {
         g.strokeStyle='#ffdf6e'; g.lineWidth=10;g.strokeRect(10,10,W-20,H-20);
-        text(title,512,H*.515,H*.67,948);
+        text(title,W/2,H*.515,H*.67,W*.93);
       } else if(tall) {
         for(let i=0;i<title.length;i++) text(title[i],64,H*(i+.53)/title.length,96,105);
-      } else text(title,512,H*.52,H*.7,948);
+      } else text(title,W/2,H*.52,H*.7,W*.93);
       sheets.set(key,new T.MeshBasicMaterial({map:texture(g)}));
     }
     const sign=new T.Mesh(new T.PlaneGeometry(w,h),sheets.get(key));
@@ -350,12 +381,6 @@ function scenery(scene,world) {
         if(h>80)roof.slab(0,h+4.8,0,.21,8,.21,0x6a7c84);
       }
     }
-    if(x>60 && z<55 && z>-730 && x<460 && len>8 && h>12 && h<70 && random()<.59) {
-      const {slab,sign}=local(...edge);
-      const [t,c]=pick([['大空電機','#ec4640'],['純喫茶','#007887'],['新宿劇場','#dd3652'],['ラーメン','#ff711a'],['青空百貨','#1f4887'],['珈琲館','#7a4b43'],['薬局','#079279']]);
-      slab(len*.28,9,.27,2.61,8.95,.61,0xfff4de);
-      sign(len*.28,9,.59,2.44,8.7,t,c);
-    }
   }
   function bake() {
     const pieces=[];
@@ -373,7 +398,7 @@ function scenery(scene,world) {
 
 function station(props) {
   const {local,tree,lamp,block}=props;
-  for(const south of [true,false]) {
+  for(const south of [true]) {
     const frame=entrances[south?0:1],a=frame[2];
     const {slab,sign,pos}=local(...frame);
     // Glass doors, steel ribs, ticket gate, lit soffit and a wide eave.
@@ -449,16 +474,20 @@ function station(props) {
       else block(x,.4,z,.15,.8,.15,0x28536d);
     }
   }
-  const gate=local(...gatePose);
-  for(const s of [-1,1]) {
-    gate.slab(s*3.28,3.82,0,.54,7.64,.64,0xb71d29);
-    gate.slab(s*3.28,1.1,0,.74,2.2,.89,0x1e405e);
-    gate.slab(s*3.28,7.27,0,.9,.39,.92,0xffcf46);
-    props.puff(...gate.pos(s*3.28,7.94,0),.51,.51,.51,0xff4b30);
+  const gate=local(...northSide.ichibangai);
+  for(const s of [-1,1]){
+    gate.slab(s*3.28,3.69,0,.46,7.38,.62,0xb3c5c6);
+    gate.slab(s*3.28,1.04,0,.74,2.08,.89,0x3d4c5d);
+    for(const side of [-1,1])gate.slab(s*3.28+side*.16,4.31,.33,.078,4.87,.071,0xff2525);
   }
-  gate.slab(0,6.25,0,8.45,1.59,.69,0xbd1d39);
-  gate.sign(0,6.25,.36,8.36,1.56,'歌舞伎町一番街','#df2137','#fff8d1','arch');
-  for(let i=-9;i<=9;i++) props.puff(...gate.pos(i*.425,7.13+.55*Math.cos(i*.172),0),.174,.174,.175,i%2?0xffd867:0xff5345);
+  gate.slab(0,6.25,0,8.21,1.39,.69,0xbd1d39);
+  gate.sign(0,6.25,.36,8.13,1.27,'歌舞伎町一番街','#fffbea','#c21327');
+  for(const r of [1,1.12])for(let i=0;i<52;i++){
+    const a=i*pi/26,x=4.65*r*Math.cos(a),y=1.18*r*Math.sin(a);
+    const dx=4.65*r*Math.cos(a+pi/26)-x,dy=1.18*r*Math.sin(a+pi/26)-y;
+    props.block(...gate.pos(x+dx/2,6.25+y+dy/2,.46),Math.hypot(dx,dy)+.024,.105,.123,
+      0xff2125,northSide.ichibangai[2],Math.atan2(dy,dx));
+  }
 }
 
 function towers(scene,props) {
@@ -521,6 +550,8 @@ function avenues(map,props,world) {
       for(let i=10;i<len-6;i+=14+random()*6) for(const side of [-1,1]) {
         const X=x+dx*i/len+side*Math.sin(a)*w*.41;
         const Z=z+dz*i/len+side*Math.cos(a)*w*.41;
+        if(X>-1120&&X< -920&&Z> -200&&Z<193 || X> -213&&X< -99&&Z> -195&&Z< -8 ||
+          X>0&&X<167&&Z> -290&&Z< -57)continue;
         if(world.ground(X,Z,1)||Math.abs(X)<83&&Z>75&&Z<150||terrainAt(X,Z)<0||
            X>996&&X<1029&&Z>994&&Z<1056||X>-154&&X<36&&Z>-408&&Z< -354) continue;
         if(random()<.22) props.lamp(X,Z,a+(side>0?pi:0));
@@ -528,13 +559,7 @@ function avenues(map,props,world) {
       }
     }
   }
-  for(let i=0;i<1150;i++) {
-    const west=i%4===0;
-    const x=west?-1101+random()*150:479+random()*535;
-    const z=west?-168+random()*312:255+random()*615;
-    if((x-638)**2+((z-566)*2)**2<174**2 ||Math.hypot(x-620,z-370)<18) continue;
-    props.tree(x,z,5.4+random()*7.3,random()<.235);
-  }
+
 }
 
 
@@ -575,17 +600,7 @@ function streetLife({local,puff,block}) {
   }
   const gate=local(86.3,-372.5,-.296);
   for(let i=-10;i<=10;i++) gate.slab(0,.028,i*1.23,4.5,.028,.63,0xfffae9);
-  for(const side of [-1,1]) {
-    for(let i=0;i<6;i++){
-      const dir=local(92.6+side*3.49+i*1.47,-393.2+side*.98-i*4.87,-.294);
-      dir.slab(0,3.1,0,.094,6.2,.112,0x62283b);
-      for(let j=0;j<3;j++){
-        const [x,y,z]=dir.pos(0,3.7+j*.83,0);
-        puff(x,y,z,.38,.48,.38,j===1?0xffe099:0xfc4131);
-        block(x,y+.42,z,.32,.09,.34,0x442c32);
-      }
-    }
-  }
+
 }
 
 function backdrop(scene,material) {
@@ -603,15 +618,22 @@ function backdrop(scene,material) {
 }
 
 export function makeCity(scene,map,world) {
-  ground(scene,map);
+  const streets={...map,roads:map.roads.filter(([,r])=>!inGarden(r[0],r[1],parks[1])||!inGarden(r.at(-2),r.at(-1),parks[1]))};
+  ground(scene,streets);
   const props=scenery(scene,world);
   const chunks=skyline(scene,map,props.detail);
-  station(props);drawSouth(scene,props);towers(scene,props);avenues(map,props,world);
+  station(props);drawSouth(scene,props);towers(scene,props);avenues(streets,props,world);
   streetLife(props);
   drawOuter(scene,props,map,world);
   drawCrossing(scene,props);
   const train=drawGuard(scene,props);
-  streetDetail(scene,props,map,world);
+  drawEast(scene,props,map,world);
+  drawWest(scene,props,map,world);
+  northSide.drawNorth(scene,props,map,world);
+  drawDori(scene,props,map,world);
+  drawGarden(scene,props,map,world);
+  drawYoyogi(scene,props,map,world);
+  streetDetail(scene,props,streets,world);
   const {pieces,labels}=props.bake();
   const sky=new T.Mesh(new T.SphereGeometry(2450,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
