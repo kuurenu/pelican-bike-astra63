@@ -170,10 +170,56 @@ export function drawCrossing(scene,props) {
   for(const d of [-40.36,-37.28])props.block(...pos(-41,-3.579,d),25.15,.16,2.54,0x41525c,angle,slope);
   // Flags, the southeast gate and the timber-screen tourist centre.
   const facade=props.local(...toWorld(-54.5,-31),angle+Math.PI/2);
-  facade.slab(0,3.1,-6.8,22,6.2,.6,0x217482);
-  facade.slab(0,5.18,-3.7,24,.56,9.5,ivory);
-  for(let j=-10;j<=10;j+=4)facade.slab(j,2.55,-1,.28,5.1,.28,0xcbcac5);
-  facade.sign(0,4.07,-.15,13.87,1.55,'JR  新宿駅   東南口','#fffdf3','#00784b');
+  const gateGreen=0x148556,ink=0x173d50;
+  facade.slab(0,3.1,-9,22,6.2,.6,0x29546a);
+  facade.slab(0,5.18,-3.5,24,.56,12,ivory);
+  facade.slab(0,5.38,2.48,24,.34,.16,ink);
+  facade.slab(0,5.05,2.48,24,.18,.16,gateGreen);
+  for(let j=-10;j<=10;j+=2){
+    facade.slab(j,2.28,-8.62,1.86,4.18,.18,j%4?0x42687b:0x365e6f);
+    facade.slab(j-.95,2.3,-8.39,.116,4.6,.42,0xa1b9bd);
+    facade.slab(j,1.28,-8.48,1.87,.12,.07,0x6995a2);
+    facade.slab(j,4.83,-3.4,.096,.14,11.72,0xb9bba9);
+  }
+  for(const j of [-10,-6,6,10]){
+    facade.slab(j,2.45,-1,.32,4.9,.32,0xc7ccc5);
+    facade.slab(j,.43,-1,.38,.86,.38,ink);
+    facade.slab(j,2.31,-1,.34,.36,.34,gateGreen);
+  }
+  for(const j of [-8,-5,-2,2,5,8])for(const d of [-5.6,-1.12])
+    facade.slab(j,4.78,d,1.87,.13,.44,0xffe79f);
+  facade.slab(0,4.11,-.24,14.12,1.65,.18,ink);
+  facade.sign(0,4.11,-.138,13.87,1.55,'JR  新宿駅   東南口','#fffdf3','#00784b');
+  facade.slab(0,3.21,-6.84,21.8,1.08,.24,ink);
+  facade.sign(0,3.21,-6.71,10.7,.96,'東南改札   Southeast Gate','#16364b');
+  facade.sign(-8.21,3.21,-6.71,5.35,.97,'← 甲州街道・南口','#ffcc43','#172c42');
+  facade.sign(8.24,3.21,-6.71,4.61,.96,'きっぷ   Tickets','#00664c');
+  facade.slab(0,2.59,-6.85,21.8,.15,.3,gateGreen);
+  for(let j=-6;j<=6;j++){
+    const x=j*1.31;
+    facade.slab(x,.57,-6.9,.45,1.14,2.31,0x778e98);
+    facade.slab(x,1.16,-6.9,.49,.12,2.36,ink);
+    facade.slab(x,.61,-5.71,.43,.99,.084,0x1b3847);
+    facade.slab(x,1.241,-5.97,.29,.04,.35,0x7ee6e2);
+    facade.slab(x,.85,-5.651,.31,.205,.052,j%4?0x69ff8a:0xff785e);
+    facade.slab(x,.32,-5.645,.32,.072,.057,gateGreen);
+    if(j!==6)facade.slab(x+.656,.57,-6.55,.81,.64,.12,0x287168);
+  }
+  for(const j of [-9.42,9.42]){
+    facade.slab(j,1.18,-7.16,2.53,2.36,1.37,0xabc0ba);
+    facade.slab(j,2.21,-6.42,2.53,.21,.16,gateGreen);
+    for(const d of [-.57,.57]){
+      facade.slab(j+d,1.44,-6.42,1.02,.85,.14,ink);
+      facade.slab(j+d,1.47,-6.34,.76,.54,.04,0x74cede);
+      facade.slab(j+d,.94,-6.24,1.06,.12,.55,0x49686c);
+    }
+  }
+  // Floor tiles and the tactile strip lead from the steps to the left turn.
+  for(let k=-10;k<=10;k++)facade.slab(k,.007,-3.84,.024,.009,10.55,0x818b89);
+  for(let k=-8;k<=1;k++)facade.slab(0,.008,k,21.97,.009,.024,0x818b89);
+  facade.slab(-.5,.021,-2.94,.45,.02,8.71,0xeeb42a);
+  facade.slab(-6.15,.024,-2.78,11.71,.019,.45,0xeeb42a);
+  facade.slab(-.5,.042,-2.78,.79,.021,.79,0xffcf44);
   slab(-38,-2.45,-49.35,27,11.4,.86,0x276377);
   for(let i=-50;i<-25;i+=1.43)slab(i,-2.5,-48.85,.082,11.3,.1,0x9fafae);
   sign(-37,1.83,-48.72,18,2.65,'F  L  A  G  S','#263943');

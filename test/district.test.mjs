@@ -70,6 +70,23 @@ for(const mode of ['walk','bike']){
   });
 }
 
+test('the southeast stair landing has a solid gate line, a canopy, and an open left turn to the bridge',()=>{
+  for(const v of [-34,-30,-26]){
+    assert.ok(world.ground(...xz(-63.5,v),0,.4)>5);
+    assert.ok(world.ground(...xz(-61.4,v),1.08,.4)>.45);
+    const top=world.ground(...xz(-57.5,v),0);
+    assert.ok(top>5&&top<6);
+    const overhead=world.overhead(...xz(-57.5,v),.2,0);
+    assert.ok(overhead>4.7&&overhead<5.1);
+  }
+  for(const mode of ['walk','bike']){
+    const p=createTraveller(...xz(-57.5,-32),Math.PI-.29);
+    selectMode(p,mode);
+    for(let i=0;i<1200&&p.distance<29;i++)move(world,p,{go:true},1/120);
+    assert.ok(p.distance>=29&&!p.falling&&!p.blocked&&p.y===0,mode);
+  }
+});
+
 test('map jumps land at the correct altitude and all destination pins can be selected',async()=>{
   const maps=await import('../district.mjs');
   assert.equal(typeof maps.pinFor,'function');

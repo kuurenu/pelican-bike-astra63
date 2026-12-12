@@ -55,6 +55,11 @@ export function prepareCrossing(map) {
     map.buildings.push([y,rect(u-w/2,v-d/2,u+w/2,v+d/2),'fixture']);
   }
   for(const u of piers)for(const v of [-14,0,14])solid(u,v,1.33,1.19,-1.35);
+  // Keep the turn to the bridge open between the canopy and fare gates.
+  layers.push({kind:'southeastCanopy',ring:rect(-64,-43,-52,-19),y:5.46,depth:.56});
+  solid(-63.5,-31,.6,22,6.2);
+  solid(-61.4,-31,2.36,21.6,1.22);
+  for(const v of [-41,-37,-25,-21])solid(-55.5,v,.32,.32,4.9);
   solid(-26,-14,19.8,9.55,-3.46);
   solid(-52,.5,22,35,-1.35);
   solid(23,3,14,20,-2.4);
