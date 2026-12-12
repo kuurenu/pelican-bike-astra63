@@ -1,5 +1,11 @@
 import * as T from './vendor/three.module.js';
-import {parks,entrances,gatePose,taxis} from './district.mjs';
+import {drawOuter} from './outer.mjs';
+import {drawGuard} from './oguard.mjs';
+import {makeLand,drawCrossing} from './crossing-art.mjs';
+import {terrainAt,toLocal} from './crossing.mjs';
+import {drawSouth} from './south-art.mjs';
+import {streetDetail} from './street-detail.mjs';
+import {parks,entrances,gatePose,taxis} from './district.mjs?v=2';
 
 const pi=Math.PI;
 const vec=(...p)=>new T.Vector3(...p);
@@ -27,10 +33,10 @@ function path(g,points) {
 // Bake the thousands of road and track sections into one map. The station's
 // paving, road paint, curbs and signs get their own close-up geometry.
 function ground(scene,map) {
-  const w=2560,d=2240;
-  const g=canvas(4096,3584);
-  g.scale(1.6,1.6); g.translate(1380,1200);
-  g.fillStyle='#efd4b2'; g.fillRect(-1380,-1200,w,d);
+  const size=3456;
+  const g=canvas(4096,4096);
+  g.scale(4096/size,4096/size);g.translate(size/2,size/2);
+  g.fillStyle='#d2c6b2';g.fillRect(-size/2,-size/2,size,size);
   g.lineCap='round'; g.lineJoin='round';
   for(const park of parks) {
     path(g,park);g.fillStyle='#8dcd72';g.fill();
@@ -63,6 +69,11 @@ function ground(scene,map) {
       const x=r[j-2],z=r[j-1],dx=r[j]-x,dz=r[j+1]-z;
       const len=Math.hypot(dx,dz);
       if(len<.02) continue;
+      const [u,v]=toLocal(x+dx/2,z+dz/2);
+      // This section has dedicated paint on the bridge. Avoid overlapping
+      // lane guides at a distance, where the depth buffer loses precision.
+      if(u>=-64&&u<=66&&Math.abs(v)<13)continue;
+      if(Math.abs(v)>18&&terrainAt(x+dx/2,z+dz/2)<0)continue;
       const c=dx/len,s=dz/len;
       function line(start,end,offset,width,ink) {
         const n=points.length/3;
@@ -102,8 +113,7 @@ function ground(scene,map) {
   }
   g.globalAlpha=1;
   const mat=new T.MeshLambertMaterial({map:texture(g)});
-  const plane=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-pi/2),mat);
-  plane.position.set(-100,0,-80); plane.receiveShadow=true; scene.add(plane);
+  makeLand(scene,map,mat,size);
 }
 
 // Seven strips of eight storeys each. UVs repeat horizontally, leaving
@@ -136,7 +146,15 @@ function facades() {
         const Y=y+(office?8:12);
         rect('#ffffffbb',x-2,Y-2,w+4,h+6);
         rect('#224760',x-1,Y-1,w+2,h+2);
-        rect(random()<.085?'#ffdd86':glass,x,Y,w,h);
+        const light=random();
+        const darken=(i*19+j*31+index*7)%13;
+        rect(light<.044?'#ffdd86':glass,x,Y,w,h);
+        rect(darken<6?'#13305534':darken>9?'#89c7cf55':'#94b9d418',x,Y,w,h);
+        if(darken<3){
+          rect('#e9ecde9e',x,Y,w,9+darken*6);
+          for(let k=3;k<9+darken*6;k+=3)rect('#859ba386',x,Y+k,w,1);
+        }
+        if(office&&index===6)rect('#163a55',x-2,Y-8,5,64);
         rect('#acf8ff33',x,Y+h*.47,w,h*.53);
         rect('#153b581f',x,Y,w,8);
         rect('#ffffff8a',x,Y,2,h);
@@ -167,6 +185,11 @@ function facades() {
     c.restore();
   });
   c.fillStyle='#ffffff'; c.fillRect(0,0,384,512);
+  // Expansion joints on roof membranes. Reserve borders against bleed.
+  for(let j=0;j<512;j+=32) {
+    c.fillStyle='#d4d9d8';c.fillRect(0,j,384,1.6);
+    for(let i=0;i<384;i+=48)c.fillRect(i+(j%64?24:0),j,1.35,32);
+  }
   const tex=texture(c);tex.wrapS=T.RepeatWrapping;
   return new T.MeshLambertMaterial({map:tex,vertexColors:true,side:T.DoubleSide});
 }
@@ -174,18 +197,22 @@ function facades() {
 function skyline(scene,map,detail) {
   const material=facades(),chunks=new Map();
   const white=color(0xffffff);
-  const uvRoof=(strips-.45)/strips;
+  const roofInset=.01;
   const outskirts=backdrop(scene,new T.MeshLambertMaterial({color:0xb4c9b4}));
   for(const [h,r,name] of [...map.buildings,...outskirts]) {
-    if(name==='cocoon'||name==='fixture') continue;
+    if(name==='cocoon'||name==='fixture'||name==='south'||name==='outer') continue;
     const key=Math.floor(r[0]/260)*64+Math.floor(r[1]/260);
     if(!chunks.has(key)) chunks.set(key,{points:[],uv:[],rgb:[],idx:[]});
     const {points,uv,rgb,idx}=chunks.get(key);
-    const style=name==='新宿ミライナタワー'?4:name?.startsWith('都庁')||name?.includes('東京都庁')?5:
+    const style=(r[0]===36.7&&r[1]===25.8)?5:name?.startsWith('都庁')||name?.includes('東京都庁')?5:
       name==='時計台'?1:h>48?pick([5,6,5,6,4]):h<7?1:pick([0,0,1,2,3,4,5]);
-    const floors=Math.max(1,Math.round(h/3.84));
-    const roof=color(pick([0xfff0c7,0xe0dbce,0x88bec7,0xe9b293,0xe6d7bb]));
+    const bottom=Math.min(0,...Array.from({length:r.length/2},(_,j)=>terrainAt(r[j*2],r[j*2+1])));
+    const floors=Math.max(1,Math.round((h-bottom)/3.84));
+    const roof=color(pick([0xf0e3c7,0xbdcacc,0x87b5b9,0xb7b8ae,0xc8c7bc]));
+    let north=Infinity,south=-Infinity;
+    for(let i=1;i<r.length;i+=2){north=Math.min(north,r[i]);south=Math.max(south,r[i]);}
     const tint=white.clone().multiplyScalar(.78+random()*.22);
+    const foot=tint.clone().multiply(color(0xc9cfd4));
     const shape=[];
     let cx=0,cz=0,longest=0,edge;
     function vertex(x,y,z,u,v,t) {
@@ -203,15 +230,18 @@ function skyline(scene,map,detail) {
         const first=j===0?0:style>=5?1:2, n=Math.min(floors-j,8-first);
         const a=(style+(first+.02)/8)/strips,b=(style+(first+n-.02)/8)/strips;
         const start=points.length/3;
-        const y=h*j/floors,Y=h*(j+n)/floors;
-        vertex(x,y,z,0,a,tint);vertex(X,y,Z,u,a,tint);
+        const y=bottom+(h-bottom)*j/floors,Y=bottom+(h-bottom)*(j+n)/floors;
+        vertex(x,y,z,0,a,j===0?foot:tint);vertex(X,y,Z,u,a,j===0?foot:tint);
         vertex(X,Y,Z,u,b,tint);vertex(x,Y,z,0,b,tint);
         idx.push(start,start+1,start+2,start,start+2,start+3);
         j+=n;
       }
     }
     const base=points.length/3;
-    for(const p of shape) vertex(p.x,h,p.y,.5,uvRoof,roof);
+    for(const p of shape){
+      const across=(p.y-north)/Math.max(1,south-north);
+      vertex(p.x,h,p.y,p.x/20,(strips-roofInset-across*(1-2*roofInset))/strips,roof);
+    }
     for(const [a,b,c] of T.ShapeUtils.triangulateShape(shape,[])) idx.push(base+a,base+c,base+b);
     if(h>9 && longest>10) detail(cx,cz,h,edge,longest,name);
   }
@@ -305,10 +335,20 @@ function scenery(scene,world) {
   }
   function detail(x,z,h,edge,len,name) {
     if(name==='都庁展望室'||name==='時計台') return;
-    if(random()<.4 && world.ground(x,z)===h) {
+    if(random()<.52 && Math.abs(x)<1500 && Math.abs(z)<1470 && world.ground(x,z)===h) {
       const w=Math.min(5,len*.21);
       block(x,h+.71,z,w,1.48,w*.79,0xc8c9be,.19);
       block(x,h+1.5,z,w*1.08,.12,w*.84,0xf9efda,.19);
+      if(len>23) {
+        const roof=local(x,z,edge[2]);
+        for(let i=-1;i<=1;i++) {
+          const [ax,,az]=roof.pos(i*2,0,4.8);
+          if(world.ground(ax,az)!==h) continue;
+          roof.slab(i*2,h+.41,4.8,1.55,.83,1.79,0xb8c6be);
+          roof.slab(i*2,h+.844,4.8,1.16,.088,1.14,0x47616b);
+        }
+        if(h>80)roof.slab(0,h+4.8,0,.21,8,.21,0x6a7c84);
+      }
     }
     if(x>60 && z<55 && z>-730 && x<460 && len>8 && h>12 && h<70 && random()<.59) {
       const {slab,sign}=local(...edge);
@@ -323,7 +363,7 @@ function scenery(scene,world) {
       const part=new T.InstancedMesh(geo,mat,items.length);
       items.forEach(([matrix,c],i)=>{part.setMatrixAt(i,matrix);part.setColorAt(i,c);});
       part.computeBoundingSphere();
-      scene.add(part);pieces.push(part);
+      part.receiveShadow=true;scene.add(part);pieces.push(part);
     }
     batches.clear();
     return {pieces,labels};
@@ -481,7 +521,8 @@ function avenues(map,props,world) {
       for(let i=10;i<len-6;i+=14+random()*6) for(const side of [-1,1]) {
         const X=x+dx*i/len+side*Math.sin(a)*w*.41;
         const Z=z+dz*i/len+side*Math.cos(a)*w*.41;
-        if(world.ground(X,Z,1)||Math.abs(X)<83&&Z>75&&Z<150) continue;
+        if(world.ground(X,Z,1)||Math.abs(X)<83&&Z>75&&Z<150||terrainAt(X,Z)<0||
+           X>996&&X<1029&&Z>994&&Z<1056||X>-154&&X<36&&Z>-408&&Z< -354) continue;
         if(random()<.22) props.lamp(X,Z,a+(side>0?pi:0));
         else props.tree(X,Z,4.55+random()*3.58,random()<.12);
       }
@@ -496,54 +537,6 @@ function avenues(map,props,world) {
   }
 }
 
-
-// A local train shuttles past the platforms north of Shinjuku Station.
-// Car centres are positioned by distance along the rail polyline.
-function railway(scene) {
-  const path=[[-64.2,-421],[-49.1,-338.5],[-45.3,-320.2],[-43.2,-310.1],
-    [-26.8,-233.3],[-21,-202],[-19,-182.8],[-17.9,-162.8],[-15.3,-113.8]];
-  const track=new T.CatmullRomCurve3(path.map(([x,z])=>vec(x,0,z)));
-  const length=track.getLength();
-  const parts=[];
-  function panel(x,y,z,w,h,d,col) {
-    parts.push({x,y,z,w,h,d,col:color(col)});
-  }
-  panel(0,1.92,0,2.89,3.13,18.96,0xebece2);
-  panel(0,.47,0,2.48,.88,18.6,0x305169);
-  panel(0,1.45,0,2.96,.46,19.04,0x7cc138);
-  panel(0,3.03,0,2.96,.22,19.04,0x7cc138);
-  for(let i=-1;i<=1;i++) panel(0,3.58,i*5,1.88,.29,3.64,0x95aab3);
-  for(const side of [-1,1]) {
-    panel(0,2.43,side*9.49,2.67,1.56,.17,0x153b54);
-    for(const i of [-1,1])panel(i,.99,side*9.49,.34,.27,.17,0xffe594);
-    for(let i=-4;i<=4;i++) {
-      if(i%3===0) panel(1.453*side,1.87,i*2,.06,2.62,1.92,0xb6cdd1);
-      panel(1.473*side,2.32,i*2,.08,1.03,1.67,0x244c62);
-      panel(1.526*side,2.32,i*2,.056,1.03,.079,0xbecfcf);
-    }
-  }
-  const cars=5;
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),cars*parts.length);
-  mesh.frustumCulled=false;
-  const car=new T.Object3D(),piece=new T.Object3D(),mat=new T.Matrix4();
-  const panels=parts.map(({x,y,z,w,h,d,col},i)=>{
-    piece.position.set(x,y,z);piece.scale.set(w,h,d);piece.updateMatrix();
-    for(let j=0;j<cars;j++) mesh.setColorAt(j*parts.length+i,col);
-    return piece.matrix.clone();
-  });
-  scene.add(mesh);
-  return time=>{
-    const distance=11+(.5+.5*Math.cos(time*.165))*(length-22-(cars-1)*19.46);
-    for(let i=0;i<cars;i++) {
-      const at=(distance+i*19.46)/length;
-      car.position.copy(track.getPointAt(at));
-      const tangent=track.getTangentAt(at);
-      car.rotation.y=Math.atan2(tangent.x,tangent.z);car.updateMatrix();
-      panels.forEach((m,j)=>mesh.setMatrixAt(i*parts.length+j,mat.multiplyMatrices(car.matrix,m)));
-    }
-    mesh.instanceMatrix.needsUpdate=true;
-  };
-}
 
 // A hand-painted station forecourt, with a taxi rank and vending machines.
 function streetLife({local,puff,block}) {
@@ -600,12 +593,12 @@ function backdrop(scene,material) {
   const blocks=[];
   for(let i=0;i<2300;i++) {
     const x=random()*5100-2600,z=random()*4930-2520;
-    if(x>-1355&&x<1130&&z>-1180&&z<990) continue;
+    if(x>-1630&&x<1610&&z>-1700&&z<1580) continue;
     const w=18+random()*47,d=17+random()*42;
     blocks.push([10+random()**2*48,[x,z,x,z+d,x+w,z+d,x+w,z]]);
   }
   const skirt=new T.Mesh(new T.PlaneGeometry(6200,6200).rotateX(-pi/2),material);
-  skirt.position.y=-.69;scene.add(skirt);
+  skirt.position.y=-18;scene.add(skirt);
   return blocks;
 }
 
@@ -613,9 +606,12 @@ export function makeCity(scene,map,world) {
   ground(scene,map);
   const props=scenery(scene,world);
   const chunks=skyline(scene,map,props.detail);
-  station(props);towers(scene,props);avenues(map,props,world);
+  station(props);drawSouth(scene,props);towers(scene,props);avenues(map,props,world);
   streetLife(props);
-  const train=railway(scene);
+  drawOuter(scene,props,map,world);
+  drawCrossing(scene,props);
+  const train=drawGuard(scene,props);
+  streetDetail(scene,props,map,world);
   const {pieces,labels}=props.bake();
   const sky=new T.Mesh(new T.SphereGeometry(2450,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,

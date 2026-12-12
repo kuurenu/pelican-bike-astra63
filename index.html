@@ -14,8 +14,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="ペリカンの郵便屋さんと、空から地上から新宿を探検。新宿駅・都庁・歌舞伎町をめぐる小さな3Dの街。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23123650'/%3E%3Ccircle cx='31' cy='31' r='25' fill='%23ffcb47'/%3E%3Cpath d='M10 51Q26 42 19 27Q17 12 34 13Q45 14 42 30L34 45L43 54H17Z' fill='white' stroke='%23123650' stroke-width='2.5'/%3E%3Cpath d='M34 27L59 33Q52 46 37 39Z' fill='%23ff8a34' stroke='%23123650' stroke-width='2.5'/%3E%3Cpath d='M33 27L59 32L35 32Z' fill='%23ffe078'/%3E%3Ccircle cx='33' cy='23' r='3.1' fill='%23123650'/%3E%3Cpath d='M16 43L37 47' stroke='%23ef5042' stroke-width='6'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="game.css">
-<link rel="preload" href="shinjuku.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="game.css?v=2">
+<link rel="preload" href="shinjuku.json?v=2" as="fetch" crossorigin>
 </head>
 <body data-view="third">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -29,7 +29,7 @@
     <symbol id="i-reset" viewBox="0 0 32 32"><path d="M6 14a11 11 0 1 1 3 11M5 5v10h10"/></symbol>
   </defs>
 </svg>
-<canvas id="ride" aria-label="3Dの新宿を探検するペリカン"></canvas>
+<canvas id="ride" tabindex="-1" aria-label="3Dの新宿を探検するペリカン"></canvas>
 <header>
   <div id="brand"><svg viewBox="0 0 92 82" aria-hidden="true">
       <g stroke="#112f48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
@@ -45,62 +45,75 @@
     </svg><div><h1>Pelican <em>Post</em></h1><div class="subtitle">SHINJUKU <b>★</b> 新宿スカイ便</div></div></div>
   <div class="actions">
     <div id="mail" class="pill"><svg><use href="#i-mail"/></svg><strong id="count">0</strong><small>/ 12</small></div>
-    <button id="camera" class="pill" aria-label="視点を選ぶ" aria-expanded="false"><svg><use href="#i-camera"/></svg><span>三人称</span><kbd>C</kbd></button>
+    <button id="camera" class="pill" aria-label="視点を選ぶ" aria-expanded="false"><svg><use href="#i-camera"/></svg><span>三人称</span><kbd data-keycap="camera">C</kbd></button>
     <button id="openHelp" class="pill round" aria-label="遊び方">?</button>
   </div>
 </header>
 <div id="choices" class="panel" hidden>
-  <button data-view="first">一人称 <kbd>1</kbd></button>
-  <button data-view="third">三人称 <kbd>2</kbd></button>
-  <button data-view="chase">追尾 <kbd>3</kbd></button>
-  <button data-view="free">自由カメラ <kbd>4</kbd></button>
+  <button data-view="first">一人称 <kbd data-keycap="first">1</kbd></button>
+  <button data-view="third">三人称 <kbd data-keycap="third">2</kbd></button>
+  <button data-view="chase">追尾 <kbd data-keycap="chase">3</kbd></button>
+  <button data-view="free">自由カメラ <kbd data-keycap="free">4</kbd></button>
 </div>
 <aside>
   <button class="pill" id="where"><svg><use href="#i-pin"/></svg><span id="location">新宿駅 南口</span></button>
   <div id="meters"><strong id="speed">0</strong> km/h <span><b>↥</b> <strong id="alt">0</strong> m</span></div>
 </aside>
-<button id="radar" aria-label="新宿の地図を開く"><canvas id="mini" width="320" height="320"></canvas><span>地図 <kbd>M</kbd></span></button>
+<button id="radar" aria-label="新宿の地図を開く"><canvas id="mini" width="320" height="320"></canvas><span>地図 <kbd data-keycap="map">M</kbd></span></button>
 <div id="dock">
   <div id="modes" class="pill">
-    <button data-mode="walk"><svg><use href="#i-walk"/></svg>徒歩 <kbd>Z</kbd></button>
-    <button data-mode="bike"><svg><use href="#i-bike"/></svg>自転車 <kbd>X</kbd></button>
-    <button data-mode="fly"><svg><use href="#i-fly"/></svg><span>飛行</span> <kbd>F</kbd></button>
+    <button data-mode="walk"><svg><use href="#i-walk"/></svg>徒歩 <kbd data-keycap="walk">Z</kbd></button>
+    <button data-mode="bike"><svg><use href="#i-bike"/></svg>自転車 <kbd data-keycap="bike">X</kbd></button>
+    <button data-mode="fly"><svg><use href="#i-fly"/></svg><span>飛行</span> <kbd data-keycap="fly">F</kbd></button>
   </div>
-  <div id="guide"><span>WASD / 矢印で移動</span><span id="hint">ドラッグで見回す</span><button id="reset"><svg><use href="#i-reset"/></svg> R で戻る</button></div>
+  <div id="guide"><span id="motion"></span><span id="hint"></span><button id="reset"><svg><use href="#i-reset"/></svg><span data-keycap="reset">R</span> で戻る</button></div>
 </div>
 <div id="touch">
   <div class="pad steer"><button data-key="KeyA" aria-label="左へ">◀</button><button data-key="KeyD" aria-label="右へ">▶</button></div>
   <div class="pad lift"><button data-key="KeyE">上昇</button><button data-key="KeyQ">下降</button></div>
   <div class="pad gas"><button data-key="KeyW">進む</button><button data-key="KeyS">止まる</button></div>
 </div>
+<div id="mouseHint"><kbd data-keycap="mouse">T</kbd><span id="mouseText">クリックで視点操作</span></div>
 <div id="notice" role="status"></div>
 <dialog id="map">
   <button class="close" aria-label="閉じる">×</button>
   <h2>新宿の地図</h2>
+  <div id="layers"><button id="destinations" aria-pressed="true">行き先</button><button id="envelopes" aria-pressed="false">手紙</button></div>
   <div id="layout">
-    <canvas id="atlas" width="1100" height="935"></canvas>
+    <canvas id="atlas" width="1100" height="1125"></canvas>
     <div><h3>ここへ移動</h3><div id="stops"></div></div>
   </div>
-  <small>赤い矢印は現在地。黄色い封筒が手紙で、青い輪の手紙は空にあります。</small>
+  <small>赤い矢印は現在地です。番号を選んで移動できます。「手紙」で残りの封筒を表示します。</small>
 </dialog>
 <dialog id="help">
   <button class="close" aria-label="閉じる">×</button>
   <h2>新宿スカイ便</h2>
   <p>新宿を自由に探検しよう。街と空に浮かぶ手紙は全部で12通。時間制限はありません。</p>
-  <dl>
-    <dt>W A S D / 矢印</dt><dd>前進・左右に旋回・ブレーキ。徒歩では後退</dd>
-    <dt>Z / X</dt><dd>徒歩 / 自転車。飛行中なら選んだ方法で着地</dd>
-    <dt>F</dt><dd>離陸 / 着地。屋上からも離陸できます</dd>
-    <dt>E・Space / Q・Shift</dt><dd>飛行中の上昇 / 下降。地上のSpaceはベル</dd>
-    <dt>C / 1 2 3 4</dt><dd>視点を順に切替 / 一人称・三人称・追尾・自由</dd>
-    <dt>ドラッグ / ホイール</dt><dd>見回す / 拡大縮小。一人称では進行方向も変わります</dd>
-    <dt>M / R</dt><dd>地図を開いて移動 / 手紙をリセットして南口へ</dd>
+  <div id="helpTabs">
+    <button id="manual" aria-pressed="true">遊び方</button>
+    <button id="config" aria-pressed="false">キー設定</button>
+  </div>
+  <dl id="directions">
+    <dt data-command="go left brake right"></dt><dd>前進・左・ブレーキ・右。矢印キーも使えます</dd>
+    <dt data-command="walk bike"></dt><dd>徒歩 / 自転車。段差を降りる途中も方向転換できます</dd>
+    <dt data-command="fly"></dt><dd>離陸 / 着地。落下中でも飛び立てます</dd>
+    <dt data-command="up down"></dt><dd>上昇 / 下降。Space と Shift も使えます。地上の Space はベル</dd>
+    <dt data-command="camera first third chase free"></dt><dd>視点切替 / 一人称・三人称・追尾・自由</dd>
+    <dt data-command="mouse"></dt><dd>視点操作とカーソルを切替。画面クリックで開始、Esc でも解除</dd>
+    <dt>マウス・指</dt><dd>右で右向き、上で上向き。自由カメラでは進行方向を保ちます。ホイール・ピンチでズーム</dd>
+    <dt data-command="map reset help"></dt><dd>地図 / 手紙をリセットして南口へ / この画面</dd>
   </dl>
+  <section id="bindings" hidden>
+    <label id="tuning">マウス感度<input id="sensitivity" type="range" min="25" max="250" step="5"><output id="ratio"></output></label>
+    <p id="bindMessage" aria-live="polite"></p>
+    <div id="bindGrid"></div>
+    <button id="defaults">初期設定に戻す</button>
+  </section>
   <button id="restart" class="pill">南口からやり直す</button>
-  <footer>地図・建物はゲーム用に簡略化しています。出典　<a href="https://www.geospatial.jp/ckan/dataset/plateau-13104-shinjuku-ku-2023" target="_blank" rel="noopener">国土交通省 PLATEAU 新宿区 2023</a>、
+  <footer>地図・建物はゲーム用に簡略化しています。出典　<a href="https://www.geospatial.jp/ckan/dataset/plateau-13104-shinjuku-ku-2023" target="_blank" rel="noopener">国土交通省 PLATEAU 新宿区 2023</a>・<a href="https://www.geospatial.jp/ckan/dataset/plateau-13114-nakano-ku-2023" target="_blank" rel="noopener">中野区 2023</a>、
   <a href="https://github.com/gsi-cyberjapan/optimal_bvmap" target="_blank" rel="noopener">国土地理院 最適化ベクトルタイル</a>を加工して作成。</footer>
 </dialog>
 <div id="loading"><strong>Pelican <em>Post</em></strong><span>新宿の街を準備中…</span></div>
-<script type="module" src="game.mjs"></script>
+<script type="module" src="game.mjs?v=2"></script>
 </body>
 </html>

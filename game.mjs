@@ -1,8 +1,9 @@
+import {readConfig,actionFor,assign,label,look,actions} from './controls.mjs';
 import * as T from './vendor/three.module.js';
-import {createWorld,createTraveller,move,selectMode,viewPose,ceiling} from './travel.mjs';
-import {prepare,stops,letters,parks} from './district.mjs';
-import {createActor} from './actor.mjs';
-import {makeCity} from './city.mjs';
+import {createWorld,createTraveller,move,selectMode,viewPose,ceiling} from './travel.mjs?v=2';
+import {prepare,stops,letters,parks,pinFor,locationAt} from './district.mjs?v=2';
+import {createActor} from './actor.mjs?v=2';
+import {makeCity} from './city.mjs?v=2';
 
 const $=s=>document.querySelector(s);
 const all=s=>[...document.querySelectorAll(s)];
@@ -45,13 +46,16 @@ function drawMap(map) {
     const z0=full?-t*scale:target.height/2-p.z*scale;
     ctx.fillStyle='#92b7c4';ctx.fillRect(0,0,target.width,target.height);
     ctx.drawImage(off,l*scale+x0,t*scale+z0,(r-l)*scale+1,(b-t)*scale+1);
-    if(full) stops.forEach(({x,z},i)=>{
-      const a=x*scale+x0+(i===0?22:0),d=z*scale+z0+(i===0?36:0);
+    const places=full&&$('#destinations').getAttribute('aria-pressed')==='true';
+    if(places) stops.forEach(({x,z},i)=>{
+      const [a,d]=pinFor(i,map.bounds);
+      ctx.beginPath();ctx.moveTo(x*scale+x0,z*scale+z0);ctx.lineTo(a,d);
+      ctx.strokeStyle='#12354d';ctx.lineWidth=4;ctx.stroke();
       ctx.beginPath();ctx.arc(a,d,22,0,7);ctx.fillStyle='#0b6076';ctx.fill();
       ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();
       text(ctx,i+1,a,d+1,'#fff',28);
     });
-    for(const {x,z,y,model} of mail) if(model.visible) {
+    if(!places) for(const {x,z,y,model} of mail) if(model.visible) {
       const a=x*scale+x0,d=z*scale+z0-(full?30:0);
       ctx.save();ctx.translate(a,d);
       if(y>0){
@@ -67,6 +71,7 @@ function drawMap(map) {
     }
     ctx.save();ctx.translate(p.x*scale+x0,p.z*scale+z0);
     ctx.rotate(p.yaw);
+    if(places)ctx.scale(.65,.65);
     ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(-15,14);ctx.lineTo(0,8);ctx.lineTo(15,14);
     ctx.closePath();ctx.lineWidth=8;ctx.strokeStyle='#fffbed';ctx.stroke();
     ctx.lineWidth=4;ctx.strokeStyle='#172f48';ctx.stroke();ctx.fillStyle='#ff5043';ctx.fill();
@@ -76,13 +81,13 @@ function drawMap(map) {
 }
 
 async function start() {
-  const data=await fetch('./shinjuku.json');
+  const data=await fetch('./shinjuku.json?v=2');
   if(!data.ok) throw Error('地図を読み込めませんでした');
   const map=prepare(await data.json());
   const renderer=new T.WebGLRenderer({canvas:ride,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.075,3000);
-  const world=createWorld(map.buildings,map.bounds);
+  const world=createWorld(map.buildings,map.bounds,map.layers);
   const actor=createActor(scene);
   const updateCity=makeCity(scene,map,world);
   const draw=drawMap(map);
@@ -96,6 +101,106 @@ async function start() {
   let p, view='third',orbit,hero=1,count=0,elapsed=0,buffer=0,noticeEnd=0,prevMode;
   const keys=new Set(),touches=new Map();
   const flyText=$('[data-mode="fly"] span');
+  const settingsKey='pelican-post.shinjuku.keys.v1';
+  let config=readConfig(null), listening=null;
+  try {config=readConfig(localStorage.getItem(settingsKey));} catch {}
+  const caption=a=>label(config.keys[a]);
+  const instruction='項目を選び、英字か数字を押すと変更できます。同じキーは入れ替わります。';
+  function refresh() {
+    for(const el of all('[data-keycap]')) el.textContent=caption(el.dataset.keycap);
+    for(const el of all('[data-command]')) el.textContent=el.dataset.command.split(' ').map(caption).join('  ');
+    for(const el of all('[data-bind]')){
+      const active=el.dataset.bind===listening;
+      el.textContent=active?'…':caption(el.dataset.bind);
+      el.parentElement.classList.toggle('awaiting',active);
+    }
+    $('#motion').textContent=['go','left','brake','right'].map(caption).join('')+' / 矢印で移動';
+    $('#hint').textContent=p?.mode==='fly'?caption('up')+' 上昇・'+caption('down')+' 下降':locked()?caption('mouse')+' カーソルに戻す':'クリックで視点操作';
+    $('#sensitivity').value=config.sensitivity;
+    $('#ratio').textContent=config.sensitivity+'%';
+  }
+  function save(message) {
+    refresh();
+    try {localStorage.setItem(settingsKey,JSON.stringify(config));}
+    catch {message='このブラウザでは保存できないため、今回のみ有効です。';}
+    $('#bindMessage').textContent=message;
+  }
+  function tab(settings) {
+    listening=null;
+    $('#bindings').hidden=!settings;
+    $('#directions').hidden=settings;
+    $('#manual').setAttribute('aria-pressed',!settings);
+    $('#config').setAttribute('aria-pressed',settings);
+    $('#bindMessage').textContent=instruction;
+    refresh();
+  }
+  for(const [name,[title]] of Object.entries(actions)) {
+    const b=document.createElement('button'),k=document.createElement('kbd');
+    k.dataset.bind=name;
+    b.append(title,k);
+    b.onclick=()=>{
+      listening=listening===name?null:name;
+      $('#bindMessage').textContent=listening?title+' のキーを入力してください。Esc でキャンセル。':instruction;
+      refresh();
+    };
+    $('#bindGrid').appendChild(b);
+  }
+  $('#config').onclick=()=>tab(true);
+  $('#manual').onclick=()=>tab(false);
+  $('#sensitivity').oninput=e=>{
+    config.sensitivity=Number(e.target.value);listening=null;
+    save('マウス感度を保存しました。');
+  };
+  $('#defaults').onclick=()=>{listening=null;config=readConfig(null);save('初期設定に戻しました。');};
+  function bind(code) {
+    if(code==='Escape') {
+      listening=null;refresh();$('#bindMessage').textContent=instruction;return;
+    }
+    const other=actionFor(config,code),name=listening;
+    const next=assign(config,name,code);
+    if(next===config){$('#bindMessage').textContent='A～Z または 0～9 で指定してください。Esc でキャンセル。';return;}
+    config=next;listening=null;
+    save(actions[name][0]+' を '+label(code)+' に変更しました。'+(other&&other!==name?actions[other][0]+' は '+caption(other)+' です。':''));
+  }
+  const locked=()=>document.pointerLockElement===ride;
+  let requested=false,dragOnly=!ride.requestPointerLock;
+  function mouseMessage() {
+    const active=locked();
+    document.body.dataset.mouse=active?'on':'off';
+    if(p?.mode!=='fly')$('#hint').textContent=active?caption('mouse')+' カーソルに戻す':dragOnly?'ドラッグで見回す':'クリックで視点操作';
+    $('#mouseText').textContent=active?'カーソルに戻す':dragOnly?'ドラッグで視点操作':'視点操作を開始';
+  }
+  function unlock() {
+    requested=false;
+    if(locked()) {release();document.exitPointerLock();}
+  }
+  function failed() {
+    if(!requested||locked()) return;
+    requested=false;dragOnly=true;
+    mouseMessage();notify('視点を固定できません。ドラッグで見回せます。');
+  }
+  function toggleMouse() {
+    if(locked()||requested){unlock();return;}
+    requested=true;
+    try {ride.requestPointerLock()?.catch(failed);}
+    catch {failed();}
+  }
+  tab(false);mouseMessage();
+  document.addEventListener('pointerlockerror',failed);
+  document.addEventListener('pointerlockchange',()=>{
+    if(locked()&&(!requested||info.open||mapPanel.open)){unlock();return;}
+    requested=false;
+    mouseMessage();
+    if(locked()){
+      dragOnly=false;hero=0;closeMenu();ride.focus({preventScroll:true});
+      notify(caption('mouse')+' / Esc でカーソルに戻す',1.65);
+    } else {
+      if(!info.open&&!mapPanel.open)notify('カーソル操作',1);
+    }
+  });
+  document.addEventListener('mousemove',e=>{
+    if(locked()&&!info.open&&!mapPanel.open) look(p,orbit,view,e.movementX,e.movementY,config.sensitivity);
+  });
   function resize() {
     const w=ride.clientWidth,h=ride.clientHeight;
     camera.aspect=w/h;camera.fov=camera.aspect<.84?71:57;
@@ -110,7 +215,7 @@ async function start() {
   }
   function changeView(v) {
     view=v; document.body.dataset.view=v;
-    orbit.yaw=p.yaw-.29;orbit.look=undefined; orbit.followYaw=p.yaw;
+    orbit.yaw=p.yaw-.29;orbit.look=undefined;orbit.pitch=undefined; orbit.followYaw=p.yaw;
     if(v==='free'){orbit.pitch=p.mode==='fly'?.35:.237;orbit.distance=p.mode==='fly'?11:8;}
     cameraButton.querySelector('span').textContent=cameras[views.indexOf(v)].firstChild.textContent.trim();
     for(const b of cameras) b.setAttribute('aria-checked',b.dataset.view===view);
@@ -120,7 +225,7 @@ async function start() {
     document.body.dataset.mode=p.mode;
     for(const b of modes) b.setAttribute('aria-pressed',b.dataset.mode===p.mode);
     flyText.textContent=p.mode==='fly'?p.landing?'着地中':'着地':'飛行';
-    $('#hint').textContent=p.mode==='fly'?'E 上昇・Q 下降':'ドラッグで見回す';
+    refresh();
     $('[data-key="KeyS"]').textContent=p.mode==='walk'?'下がる':'止まる';
     prevMode=p.mode;
   }
@@ -139,8 +244,9 @@ async function start() {
     release();
     const stop=stops[i];
     p=createTraveller(stop.x,stop.z,stop.yaw);driving=false;
+    p.y=stop.y??world.ground(stop.x,stop.z,1.08);
     orbit={};buffer=0;
-    changeView('third');hero=i===0?1:0;
+    changeView('third');hero=i===0&&!locked()?1:0;
     modeDisplay();
     if(reset){
       count=0;$('#count').textContent=count;
@@ -153,9 +259,10 @@ async function start() {
     $('#choices').hidden=true;cameraButton.setAttribute('aria-expanded','false');
   }
   function popup(panel) {
-    closeMenu();release();
+    unlock();closeMenu();release();
+    if(panel===info)tab(false);
     if(panel.open) return panel.close();
-    if(panel===mapPanel) draw(atlas,p,mail);
+    if(panel===mapPanel) layer(true);
     panel.showModal();
   }
   jump(0,true);
@@ -165,6 +272,24 @@ async function start() {
   cameraButton.onclick=()=>{
     const menu=$('#choices');menu.hidden=!menu.hidden;
     cameraButton.setAttribute('aria-expanded',!menu.hidden);
+  };
+  function layer(showPlaces){
+    $('#destinations').setAttribute('aria-pressed',showPlaces);
+    $('#envelopes').setAttribute('aria-pressed',!showPlaces);
+    atlas.style.cursor=showPlaces?'pointer':'default';
+    $('#map small').textContent=showPlaces?'赤い矢印は現在地です。番号を選んで移動できます。':'黄色い封筒は残りの手紙。青い輪は空の手紙で、数字は高さです。';
+    draw(atlas,p,mail);
+  }
+  $('#destinations').onclick=()=>layer(true);
+  $('#envelopes').onclick=()=>layer(false);
+  atlas.onclick=e=>{
+    if($('#destinations').getAttribute('aria-pressed')!=='true')return;
+    const x=(e.offsetX/atlas.clientWidth)*atlas.width;
+    const z=(e.offsetY/atlas.clientHeight)*atlas.height;
+    const i=stops.findIndex((stop,index)=>{
+      const [a,d]=pinFor(index,map.bounds);return Math.hypot(a-x,d-z)<26;
+    });
+    if(i>=0)jump(i);
   };
   $('#openHelp').onclick=()=>popup(info);
   $('#radar').onclick=$('#where').onclick=()=>popup(mapPanel);
@@ -176,66 +301,69 @@ async function start() {
     const number=document.createElement('b');number.textContent=i+1;
     b.append(number,stop.name);b.onclick=()=>jump(i);$('#stops').appendChild(b);
   }
-  window.addEventListener('blur',release);
-  document.addEventListener('visibilitychange',release);
+  function suspend() {release();unlock();dragging.clear();}
+  window.addEventListener('blur',suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
   document.addEventListener('pointerdown',e=>{
     actor.unlockAudio();
     if(!e.target.closest('#choices,#camera')) closeMenu();
   });
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
-    const k=e.code;
+    const k=e.code,a=actionFor(config,k);
     if(mapPanel.open||info.open) {
-      if((k==='KeyM'&&mapPanel.open)||(k==='KeyH'&&info.open)) (mapPanel.open?mapPanel:info).close();
+      if(info.open&&listening) {
+        e.preventDefault();if(!e.repeat)bind(k);
+      } else if(!e.repeat&&((a==='map'&&mapPanel.open)||(a==='help'&&info.open))) {
+        (mapPanel.open?mapPanel:info).close();
+      }
       return;
     }
-    if(k.startsWith('Arrow')||k==='Space') e.preventDefault();
+    if(a||k==='Space') e.preventDefault();
     if(e.repeat)return;
     actor.unlockAudio();
     keys.add(k);
-    if(k==='KeyR') jump(0,true);
-    if(k==='KeyM') popup(mapPanel);
-    if(k==='KeyH') popup(info);
-    if(k==='Escape') closeMenu();
-    if(k==='KeyF') choose('fly');
-    if(k==='KeyZ') choose('walk');
-    if(k==='KeyX') choose('bike');
-    if(k==='KeyC') changeView(views[(views.indexOf(view)+1)%views.length]);
-    if(/^Digit[1-4]$/.test(k)) changeView(views[Number(k[5])-1]);
+    if(a==='reset') jump(0,true);
+    if(a==='map') popup(mapPanel);
+    if(a==='help') popup(info);
+    if(k==='Escape') {closeMenu();unlock();}
+    if(a==='mouse') toggleMouse();
+    if(['walk','bike','fly'].includes(a)) choose(a);
+    if(a==='camera') changeView(views[(views.indexOf(view)+1)%views.length]);
+    if(views.includes(a)) changeView(a);
     if(k==='Space'&&p.mode!=='fly') actor.ringBell();
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
+  const pad={KeyA:'left',KeyD:'right',KeyW:'go',KeyS:'brake',KeyE:'up',KeyQ:'down'};
   for(const b of all('.pad button')) {
     b.onpointerdown=e=>{
       e.preventDefault();actor.unlockAudio();b.setPointerCapture(e.pointerId);
-      touches.set(e.pointerId,b.dataset.key);b.classList.add('active');
+      touches.set(e.pointerId,pad[b.dataset.key]);b.classList.add('active');
     };
     b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
       touches.delete(e.pointerId);b.classList.remove('active');
     };
   }
-
   const dragging=new Map();
   ride.onpointerdown=e=>{
+    if(e.pointerType==='mouse'&&!dragOnly) {
+      if(e.button===0&&!locked()&&!requested) toggleMouse();
+      return;
+    }
+    if(locked())return;
     ride.setPointerCapture(e.pointerId);dragging.set(e.pointerId,[e.clientX,e.clientY]);
   };
   ride.onlostpointercapture=ride.onpointerup=ride.onpointercancel=e=>dragging.delete(e.pointerId);
   ride.onpointermove=e=>{
-    if(!dragging.has(e.pointerId)) return;
+    if(locked()||!dragging.has(e.pointerId)) return;
     const [x,y]=dragging.get(e.pointerId),dx=e.clientX-x,dy=e.clientY-y;
     dragging.set(e.pointerId,[e.clientX,e.clientY]);
-    if(view==='first'&&dragging.size===1) {
-      p.yaw+=dx*.005;orbit.look=clamp((orbit.look??-.08)-dy*.004,-1.22,1.18);
-      return;
-    }
-    if(view!=='free') changeView('free');
+    hero=0;
     if(dragging.size>1) {
+      if(view!=='free') changeView('free');
       const [a,b]=[...dragging.entries()].find(([id])=>id!==e.pointerId)[1];
       orbit.distance=clamp(orbit.distance*Math.hypot(x-a,y-b)/Math.max(1,Math.hypot(e.clientX-a,e.clientY-b)),3.5,66);
-    } else {
-      orbit.yaw-=dx*.006;
-      orbit.pitch=clamp(orbit.pitch+dy*.005,-.85,1.49);
-    }
+    } else look(p,orbit,view,dx,dy,config.sensitivity);
   };
   ride.addEventListener('wheel',e=>{
     e.preventDefault();
@@ -248,12 +376,12 @@ async function start() {
     const dt=clamp((now-last)*.001,0,.115);last=now;
     if(!document.hidden&&!info.open&&!mapPanel.open) {
       elapsed+=dt;
-      const held=new Set([...keys,...touches.values()]);
-      const on=(...codes)=>codes.some(k=>held.has(k));
+      const held=new Set([...touches.values()]);
+      for(const code of keys) held.add(actionFor(config,code));
       const input={
-        go:on('KeyW','ArrowUp'),brake:on('KeyS','ArrowDown'),
-        turn:+on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),
-        vertical:+on('KeyE','Space')-on('KeyQ','ShiftLeft','ShiftRight')
+        go:held.has('go'),brake:held.has('brake'),
+        turn:+held.has('right')-held.has('left'),
+        vertical:+(held.has('up')||keys.has('Space'))-held.has('down')
       };
       if(input.go||input.turn||input.brake)driving=true;
       if(driving)hero=Math.max(0,hero-dt*.88);
@@ -264,7 +392,7 @@ async function start() {
         move(world,p,input,1/120);
         buffer-=1/120;
       }
-      if(p.mode!==prevMode||wasLanding!==p.landing) {modeDisplay();notify(p.mode==='fly'?'':p.y>0?'屋上に着地':'着地しました',1.25);}
+      if(p.mode!==prevMode||wasLanding!==p.landing) {modeDisplay();notify(p.mode==='fly'?'':p.y>1?'屋上に着地':'着地しました',1.25);}
       if(input.go&&p.blocked&&elapsed>warning) {
         const [l,t,r,b]=map.bounds;
         const edge=p.x<=l+.1||p.x>=r-.1||p.z<=t+.1||p.z>=b-.1;
@@ -277,7 +405,7 @@ async function start() {
       const pose=viewPose(world,p,view,orbit);
       // At the south exit, frame the station and a three-quarter view of
       // the rider. Ease into the riding camera as soon as the player moves.
-      if(hero>0) {
+      if(hero>0&&!locked()) {
         const amount=hero*hero*(3-2*hero);
         const portrait=camera.aspect<.84;
         const eye=viewPose(world,p,'free',{yaw:p.yaw+1.04,pitch:.129,distance:portrait?8.65:7.1});
@@ -303,11 +431,9 @@ async function start() {
       }
       if(elapsed-lastMap>1/20) {
         lastMap=elapsed;draw(mini,p,mail);
-        const dist=s=>Math.hypot(p.x-s.x,p.z-s.z);
-        const here=stops.reduce((a,b)=>dist(a)<dist(b)?a:b);
-        $('#location').textContent=dist(here)<235?here.name:p.x<-210?'西新宿':p.z<-291?'新宿北側':p.x>210?'新宿三丁目':'新宿駅周辺';
+        $('#location').textContent=locationAt(p.x,p.z,p.y);
         $('#speed').textContent=Math.round(Math.abs(p.speed)*3.6);
-        $('#alt').textContent=Math.round(p.y);
+        $('#alt').textContent=p.y<-.1?p.y.toFixed(1):Math.round(p.y);
       }
       renderer.render(scene,camera);
       if(!document.body.dataset.ready){

@@ -584,7 +584,8 @@ function update(r,elapsed,dt,hero) {
   cycle.position.set(r.x,r.y+.008,r.z);
   cycle.rotation.y=-r.yaw;
   for(const m of [frameModel,rearWheel,frontFork,drive,folded]) m.visible=bike;
-  for(const m of cycle.children) if(m!==bank) m.visible=bike||(walk&&m.position.z===0);
+  for(const m of cycle.children) if(m!==bank) m.visible=!r.falling&&(bike||(walk&&m.position.z===0));
+  bank.rotation.x=damp(bank.rotation.x,r.falling?Math.min(.24,-r.verticalSpeed*.012):r.grade,18,dt);
   lean=damp(lean,r.steer*(air?.44:bike?.18:.074)*clamp(velocity*1.55),7.6,dt);
   bank.rotation.z=-lean+(walk?.072:.014)*Math.sin(crank)*velocity;
   rearWheel.rotation.x=frontWheel.rotation.x=-r.distance/.485;
